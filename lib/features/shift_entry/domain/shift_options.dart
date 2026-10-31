@@ -1,0 +1,20 @@
+/// Selectable time slots, expressed as decimal hours (8.5 = 8:30 AM).
+abstract final class ShiftOptions {
+  static const timeInOptions = <double>[8.0, 8.5, 9.0, 9.5, 10.0, 10.5];
+  static const timeOutOptions = <double>[
+    17.0, 17.5, 18.0, 18.5, 19.0, 19.5, 20.0, 20.5, 21.0, 21.5,
+  ];
+
+  static const quickTags = <QuickTag>[
+    QuickTag('Lane 8', 'push_cart')
+  ];
+
+  static const notesMaxLength = 300;
+  static const baseFloat = 200.0;
+}
+
+class QuickTag {
+  const QuickTag(this.label, this.iconKey);
+  final String label;
+  final String iconKey;
+}
