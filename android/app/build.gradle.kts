@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.shift_logger"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -1,0 +1,70 @@
+enum RecordStatus { draft, submitted }
+
+/// One day's shift form. There is exactly one record per calendar day,
+/// identified by its date key (e.g. "2026-11-01").
+class ShiftRecord {
+  const ShiftRecord({
+    required this.id,
+    required this.date,
+    required this.timeIn,
+    required this.timeOut,
+    required this.status,
+    required this.updatedAt,
+    this.managerId,
+    this.managerName,
+    this.shortAmount = 0,
+    this.overAmount = 0,
+    this.notes = '',
+  });
+
+  /// "yyyy-MM-dd" for a date. Used as the record id.
+  static String keyFor(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  final String id;
+  final DateTime date;
+  final double timeIn;
+  final double timeOut;
+  final RecordStatus status;
+  final DateTime updatedAt;
+  final String? managerId;
+  final String? managerName;
+  final double shortAmount;
+  final double overAmount;
+  final String notes;
+
+  bool get isSubmitted => status == RecordStatus.submitted;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'timeIn': timeIn,
+        'timeOut': timeOut,
+        'status': status.name,
+        'updatedAt': updatedAt.toIso8601String(),
+        'managerId': managerId,
+        'managerName': managerName,
+        'shortAmount': shortAmount,
+        'overAmount': overAmount,
+        'notes': notes,
+      };
+
+  factory ShiftRecord.fromJson(Map<String, dynamic> json) => ShiftRecord(
+        id: json['id'] as String,
+        date: DateTime.parse(json['date'] as String),
+        timeIn: (json['timeIn'] as num).toDouble(),
+        timeOut: (json['timeOut'] as num).toDouble(),
+        status: RecordStatus.values.firstWhere(
+          (s) => s.name == json['status'],
+          orElse: () => RecordStatus.draft,
+        ),
+        updatedAt: DateTime.parse(json['updatedAt'] as String),
+        managerId: json['managerId'] as String?,
+        managerName: json['managerName'] as String?,
+        shortAmount: (json['shortAmount'] as num?)?.toDouble() ?? 0,
+        overAmount: (json['overAmount'] as num?)?.toDouble() ?? 0,
+        notes: (json['notes'] as String?) ?? '',
+      );
+}

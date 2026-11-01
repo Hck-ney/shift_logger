@@ -42,23 +42,29 @@ class RegisterFloatCard extends StatelessWidget {
             children: [
               Expanded(
                 child: LabeledField(
-                  label: 'Short (₱)',
+                  label: 'Short (\$)',
                   labelColor: AppColors.onSurface,
                   helper: Text('Cash shortage amount',
                       style: AppTextStyles.caption
                           .copyWith(color: AppColors.onSurfaceVariant)),
-                  child: _MoneyField(onChanged: controller.setDrawerShort),
+                  child: _MoneyField(
+                    value: controller.drawerShort,
+                    onChanged: controller.setDrawerShort,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: LabeledField(
-                  label: 'Over (₱)',
+                  label: 'Over (\$)',
                   labelColor: AppColors.onSurface,
                   helper: Text('Cash surplus amount',
                       style: AppTextStyles.caption
                           .copyWith(color: AppColors.onSurfaceVariant)),
-                  child: _MoneyField(onChanged: controller.setDrawerOver),
+                  child: _MoneyField(
+                    value: controller.drawerOver,
+                    onChanged: controller.setDrawerOver,
+                  ),
                 ),
               ),
             ],
@@ -69,9 +75,35 @@ class RegisterFloatCard extends StatelessWidget {
   }
 }
 
-class _MoneyField extends StatelessWidget {
-  const _MoneyField({required this.onChanged});
+/// Stateful so a restored draft can fill the field after first build.
+class _MoneyField extends StatefulWidget {
+  const _MoneyField({required this.value, required this.onChanged});
+  final double value;
   final ValueChanged<String> onChanged;
+
+  @override
+  State<_MoneyField> createState() => _MoneyFieldState();
+}
+
+class _MoneyFieldState extends State<_MoneyField> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.value == 0 ? '' : widget.value.toString(),
+  );
+
+  @override
+  void didUpdateWidget(covariant _MoneyField old) {
+    super.didUpdateWidget(old);
+    final typed = double.tryParse(_text.text) ?? 0;
+    if (typed != widget.value) {
+      _text.text = widget.value == 0 ? '' : widget.value.toString();
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +117,8 @@ class _MoneyField extends StatelessWidget {
         ],
       ),
       child: TextField(
-        onChanged: onChanged,
+        controller: _text,
+        onChanged: widget.onChanged,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
@@ -97,7 +130,7 @@ class _MoneyField extends StatelessWidget {
               AppTextStyles.labelNumericMd.copyWith(color: AppColors.outline),
           prefixIcon: Padding(
             padding: const EdgeInsets.only(left: 12, right: 4),
-            child: Text('₱',
+            child: Text('\$',
                 style: AppTextStyles.labelNumericMd
                     .copyWith(color: AppColors.onSurfaceVariant)),
           ),
