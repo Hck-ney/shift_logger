@@ -10,6 +10,7 @@ import '../../../../core/widgets/labeled_field.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../domain/manager.dart';
 import '../../domain/shift_options.dart';
+import '../../domain/supervisor.dart';
 import '../controllers/shift_entry_controller.dart';
 
 class ShiftHoursCard extends StatelessWidget {
@@ -18,6 +19,10 @@ class ShiftHoursCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Manager and Supervisor: only one of the two is needed, so the
+    // required asterisk disappears from both once either is filled in.
+    final needsApprover = !controller.hasApprover;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -25,9 +30,8 @@ class ShiftHoursCard extends StatelessWidget {
           SectionHeader(
             icon: Icons.schedule,
             iconSize: 22,
-            title: 'Shift Hours & Roster',
-            titleStyle: AppTextStyles.headlineSm,
-            trailing: const PillBadge(label: 'Station #04'),
+            title: 'Shift Hours',
+            titleStyle: AppTextStyles.headlineSm
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -75,28 +79,20 @@ class ShiftHoursCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           LabeledField(
             label: 'Manager Approver',
-            required: true,
-            helper: Row(
-              children: [
-                const Icon(Icons.verified_user_outlined,
-                    size: 14, color: AppColors.tertiary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    'Supervisor on duty at North Gate Operations',
-                    style: AppTextStyles.caption
-                        .copyWith(color: AppColors.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
-            child: AppDropdownField<Manager>(
+            required: needsApprover,
+            child: AppDropdownField<Manager?>(
               value: controller.manager,
               hint: 'Select Manager...',
               onChanged: controller.setManager,
               items: [
+                DropdownMenuItem<Manager?>(
+                  value: null,
+                  child: Text('None',
+                      style: AppTextStyles.bodyMd
+                          .copyWith(color: AppColors.onSurfaceVariant)),
+                ),
                 for (final m in Manager.all)
-                  DropdownMenuItem(
+                  DropdownMenuItem<Manager?>(
                     value: m,
                     child: Text(m.displayName,
                         style: AppTextStyles.bodyMd,
@@ -104,6 +100,70 @@ class ShiftHoursCard extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          LabeledField(
+            label: 'Supervisor',
+            required: needsApprover,
+            helper: needsApprover
+                ? Text(
+                    'Fill in at least one: Manager or Supervisor',
+                    style: AppTextStyles.caption
+                        .copyWith(color: AppColors.error),
+                  )
+                : Row(
+                  ),
+            child: AppDropdownField<Supervisor?>(
+              value: controller.supervisor,
+              hint: 'Select Supervisor...',
+              onChanged: controller.setSupervisor,
+              items: [
+                DropdownMenuItem<Supervisor?>(
+                  value: null,
+                  child: Text('None',
+                      style: AppTextStyles.bodyMd
+                          .copyWith(color: AppColors.onSurfaceVariant)),
+                ),
+                for (final s in Supervisor.all)
+                  DropdownMenuItem<Supervisor?>(
+                    value: s,
+                    child: Text(s.displayName,
+                        style: AppTextStyles.bodyMd,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small badge with an icon, used for the lane label in the card header.
+class _LaneBadge extends StatelessWidget {
+  const _LaneBadge({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: AppTextStyles.caption
+                .copyWith(color: AppColors.onSurfaceVariant),
           ),
         ],
       ),

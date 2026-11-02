@@ -8,6 +8,7 @@ import '../../domain/manager.dart';
 import '../../domain/overtime_calculator.dart';
 import '../../domain/shift_options.dart';
 import '../../domain/shift_record.dart';
+import '../../domain/supervisor.dart';
 
 enum SubmissionStatus { draft, submitting, submitted }
 
@@ -32,6 +33,7 @@ class ShiftEntryController extends ChangeNotifier {
   double _timeIn = 8.0;
   double _timeOut = 19.0;
   Manager? _manager = Manager.all.first;
+  Supervisor? _supervisor;
   double _drawerShort = 0;
   double _drawerOver = 0;
   String _notes = '';
@@ -42,6 +44,15 @@ class ShiftEntryController extends ChangeNotifier {
   double get timeIn => _timeIn;
   double get timeOut => _timeOut;
   Manager? get manager => _manager;
+  Supervisor? get supervisor => _supervisor;
+
+  /// Manager and Supervisor: at least one of the two must be filled in.
+  bool get hasApprover => _manager != null || _supervisor != null;
+
+  /// Names for display, e.g. "Marcus Vance & Priya Nair".
+  String get approverLabel => [_manager?.name, _supervisor?.name]
+      .whereType<String>()
+      .join(' & ');
   double get drawerShort => _drawerShort;
   double get drawerOver => _drawerOver;
   String get notes => _notes;
@@ -54,7 +65,7 @@ class ShiftEntryController extends ChangeNotifier {
       OvertimeCalculator.calculate(timeIn: _timeIn, timeOut: _timeOut);
 
   bool get canSubmit =>
-      _manager != null &&
+      hasApprover &&
       _timeOut > _timeIn &&
       _status != SubmissionStatus.submitting;
 
@@ -79,6 +90,8 @@ class ShiftEntryController extends ChangeNotifier {
     _timeIn = saved.timeIn;
     _timeOut = saved.timeOut;
     _manager = Manager.all.where((m) => m.id == saved.managerId).firstOrNull;
+    _supervisor =
+        Supervisor.all.where((s) => s.id == saved.supervisorId).firstOrNull;
     _drawerShort = saved.shortAmount;
     _drawerOver = saved.overAmount;
     _notes = saved.notes;
@@ -97,6 +110,8 @@ class ShiftEntryController extends ChangeNotifier {
         updatedAt: DateTime.now(),
         managerId: _manager?.id,
         managerName: _manager?.name,
+        supervisorId: _supervisor?.id,
+        supervisorName: _supervisor?.name,
         shortAmount: _drawerShort,
         overAmount: _drawerOver,
         notes: _notes,
@@ -124,6 +139,11 @@ class ShiftEntryController extends ChangeNotifier {
 
   void setManager(Manager? value) {
     _manager = value;
+    notifyListeners();
+  }
+
+  void setSupervisor(Supervisor? value) {
+    _supervisor = value;
     notifyListeners();
   }
 

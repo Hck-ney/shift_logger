@@ -12,6 +12,8 @@ class ShiftRecord {
     required this.updatedAt,
     this.managerId,
     this.managerName,
+    this.supervisorId,
+    this.supervisorName,
     this.shortAmount = 0,
     this.overAmount = 0,
     this.notes = '',
@@ -31,6 +33,8 @@ class ShiftRecord {
   final DateTime updatedAt;
   final String? managerId;
   final String? managerName;
+  final String? supervisorId;
+  final String? supervisorName;
   final double shortAmount;
   final double overAmount;
   final String notes;
@@ -46,6 +50,8 @@ class ShiftRecord {
         'updatedAt': updatedAt.toIso8601String(),
         'managerId': managerId,
         'managerName': managerName,
+        'supervisorId': supervisorId,
+        'supervisorName': supervisorName,
         'shortAmount': shortAmount,
         'overAmount': overAmount,
         'notes': notes,
@@ -63,6 +69,8 @@ class ShiftRecord {
         updatedAt: DateTime.parse(json['updatedAt'] as String),
         managerId: json['managerId'] as String?,
         managerName: json['managerName'] as String?,
+        supervisorId: json['supervisorId'] as String?,
+        supervisorName: json['supervisorName'] as String?,
         shortAmount: (json['shortAmount'] as num?)?.toDouble() ?? 0,
         overAmount: (json['overAmount'] as num?)?.toDouble() ?? 0,
         notes: (json['notes'] as String?) ?? '',
