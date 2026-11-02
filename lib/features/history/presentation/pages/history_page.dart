@@ -9,7 +9,10 @@ import '../../../shift_entry/data/shift_record_store.dart';
 import '../../../shift_entry/domain/shift_record.dart';
 import '../date_label.dart';
 import 'history_detail_page.dart';
+import 'log_previous_day_page.dart';
 
+/// Every saved day, newest first. Tap a day to open it (read-only),
+/// or use the button on top to log a day that was missed.
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
@@ -41,40 +44,101 @@ class _HistoryPageState extends State<HistoryPage> {
     setState(() => _records = all);
   }
 
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openRecord(ShiftRecord record) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HistoryDetailPage(record: record),
+      ),
+    );
+  }
+
+  /// Pick a past day. Today and future days can't be chosen: today is
+  /// logged on the Shift Entry tab.
+  Future<void> _logPreviousDay() async {
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: yesterday,
+      firstDate: DateTime(2000),
+      lastDate: yesterday,
+      helpText: 'Which day do you want to log?',
+      confirmText: 'Continue',
+    );
+    if (picked == null || !mounted) return;
+
+    // One record per day: if it already exists, open it instead.
+    final existing = await _store.find(ShiftRecord.keyFor(picked));
+    if (!mounted) return;
+    if (existing != null) {
+      _toast('${historyDateLabel(picked)} already has a record. Opened it for you.');
+      _openRecord(existing);
+      return;
+    }
+
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => LogPreviousDayPage(date: picked),
+      ),
+    );
+    if (saved == true) _toast('Logged ${historyDateLabel(picked)}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final records = _records;
     if (records == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (records.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Text(
-            'No saved days yet.\nSubmit a shift or save a draft on the '
-            'Shift Entry tab and it will show up here.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.bodyMd
-                .copyWith(color: AppColors.onSurfaceVariant),
-          ),
-        ),
-      );
-    }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(AppSpacing.margin),
-      itemCount: records.length,
-      separatorBuilder: (context, index) =>
-          const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (context, i) => _RecordTile(
-        record: records[i],
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => HistoryDetailPage(record: records[i]),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.margin, AppSpacing.md, AppSpacing.margin, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: _logPreviousDay,
+              icon: const Icon(Icons.event_available_outlined, size: 20),
+              label: const Text('Log a previous day'),
+            ),
           ),
         ),
-      ),
+        Expanded(
+          child: records.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      'No saved days yet.\nSubmit a shift on the Shift Entry '
+                      'tab, or log a previous day with the button above.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMd
+                          .copyWith(color: AppColors.onSurfaceVariant),
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(AppSpacing.margin),
+                  itemCount: records.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, i) => _RecordTile(
+                    record: records[i],
+                    onTap: () => _openRecord(records[i]),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }

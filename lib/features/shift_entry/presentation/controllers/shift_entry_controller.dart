@@ -17,16 +17,27 @@ enum SubmissionStatus { draft, submitting, submitted }
 class ShiftEntryController extends ChangeNotifier {
   ShiftEntryController({
     DateTime? date,
+    bool? requireApprover,
     ShiftRecordStore? store,
     BackupService? backup,
   })  : date = date ?? DateTime.now(),
         _store = store ?? ShiftRecordStore(),
         _backup = backup ?? BackupService() {
+    // Manager / Supervisor are only mandatory for today's entry. For any
+    // earlier day both can stay empty (and start empty).
+    this.requireApprover = requireApprover ?? _isToday(this.date);
+    if (!this.requireApprover) _manager = null;
+
     // Reload the form after a backup is restored from the Profile tab.
     _store.importedRevision.addListener(_onStoreImported);
   }
 
   final DateTime date;
+
+  /// When true, at least one of Manager / Supervisor must be selected.
+  /// Defaults to true for today and false for previous days.
+  late final bool requireApprover;
+
   final ShiftRecordStore _store;
   final BackupService _backup;
 
@@ -46,8 +57,15 @@ class ShiftEntryController extends ChangeNotifier {
   Manager? get manager => _manager;
   Supervisor? get supervisor => _supervisor;
 
-  /// Manager and Supervisor: at least one of the two must be filled in.
   bool get hasApprover => _manager != null || _supervisor != null;
+
+  /// True when the approver rule is satisfied (or not required at all).
+  bool get approverOk => !requireApprover || hasApprover;
+
+  static bool _isToday(DateTime d) {
+    final n = DateTime.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
+  }
 
   /// Names for display, e.g. "Marcus Vance & Priya Nair".
   String get approverLabel => [_manager?.name, _supervisor?.name]
@@ -65,12 +83,12 @@ class ShiftEntryController extends ChangeNotifier {
       OvertimeCalculator.calculate(timeIn: _timeIn, timeOut: _timeOut);
 
   bool get canSubmit =>
-      hasApprover &&
+      approverOk &&
       _timeOut > _timeIn &&
       _status != SubmissionStatus.submitting;
 
   /// Used by the edit screen in History.
-  bool get canSave => hasApprover && _timeOut > _timeIn;
+  bool get canSave => approverOk && _timeOut > _timeIn;
 
   @override
   void notifyListeners() {

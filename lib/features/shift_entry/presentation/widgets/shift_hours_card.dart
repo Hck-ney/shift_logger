@@ -19,9 +19,10 @@ class ShiftHoursCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Manager and Supervisor: only one of the two is needed, so the
-    // required asterisk disappears from both once either is filled in.
-    final needsApprover = !controller.hasApprover;
+    // Today: only one of Manager / Supervisor is needed, so the required
+    // asterisk disappears from both once either is filled in.
+    // Previous days: neither is required.
+    final needsApprover = controller.requireApprover && !controller.hasApprover;
 
     return AppCard(
       child: Column(
@@ -30,8 +31,12 @@ class ShiftHoursCard extends StatelessWidget {
           SectionHeader(
             icon: Icons.schedule,
             iconSize: 22,
-            title: 'Shift Hours',
-            titleStyle: AppTextStyles.headlineSm
+            title: 'Shift Hours & Roster',
+            titleStyle: AppTextStyles.headlineSm,
+            trailing: const _LaneBadge(
+              label: 'Lane 8',
+              icon: Icons.shopping_cart_outlined,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -107,12 +112,30 @@ class ShiftHoursCard extends StatelessWidget {
             required: needsApprover,
             helper: needsApprover
                 ? Text(
-                    'Fill in at least one: Manager or Supervisor',
+                    'Fill in at least one: Manager Approver or Supervisor',
                     style: AppTextStyles.caption
                         .copyWith(color: AppColors.error),
                   )
-                : Row(
-                  ),
+                : !controller.requireApprover
+                    ? Text(
+                        'Manager and Supervisor are optional for previous days',
+                        style: AppTextStyles.caption
+                            .copyWith(color: AppColors.onSurfaceVariant),
+                      )
+                    : Row(
+                        children: [
+                          const Icon(Icons.verified_user_outlined,
+                              size: 14, color: AppColors.tertiary),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Supervisor on duty at North Gate Operations',
+                              style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
             child: AppDropdownField<Supervisor?>(
               value: controller.supervisor,
               hint: 'Select Supervisor...',
