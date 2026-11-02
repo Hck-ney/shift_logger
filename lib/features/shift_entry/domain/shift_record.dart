@@ -1,3 +1,5 @@
+import 'overtime_calculator.dart';
+
 enum RecordStatus { draft, submitted }
 
 /// One day's shift form. There is exactly one record per calendar day,
@@ -40,6 +42,9 @@ class ShiftRecord {
   final String notes;
 
   bool get isSubmitted => status == RecordStatus.submitted;
+
+  OvertimeResult get overtime =>
+      OvertimeCalculator.calculate(timeIn: timeIn, timeOut: timeOut);
 
   Map<String, dynamic> toJson() => {
         'id': id,

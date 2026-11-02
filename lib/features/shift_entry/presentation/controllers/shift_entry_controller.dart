@@ -69,6 +69,9 @@ class ShiftEntryController extends ChangeNotifier {
       _timeOut > _timeIn &&
       _status != SubmissionStatus.submitting;
 
+  /// Used by the edit screen in History.
+  bool get canSave => hasApprover && _timeOut > _timeIn;
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();
@@ -173,6 +176,15 @@ class ShiftEntryController extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// Saves edits made from History, keeping the day's original status
+  /// (a submitted day stays submitted, a draft stays a draft).
+  Future<ShiftRecord> saveEdits(RecordStatus keepStatus) async {
+    final record = _toRecord(keepStatus);
+    await _store.upsert(record, external: true);
+    unawaited(_autoBackup());
+    return record;
   }
 
   Future<void> saveDraft() async {

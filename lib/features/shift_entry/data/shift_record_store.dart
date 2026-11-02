@@ -38,7 +38,12 @@ class ShiftRecordStore {
 
   static const fileName = 'shiftlog_records.json';
 
-  /// Increases after a backup is imported, so open screens can reload.
+  /// Increases after ANY change to the records (save, edit, restore),
+  /// so lists such as History can refresh themselves.
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  /// Increases when records change from outside the Shift Entry form
+  /// (a restored backup, or an edit made in History), so that form reloads.
   final ValueNotifier<int> importedRevision = ValueNotifier<int>(0);
 
   File? _file;
@@ -72,16 +77,22 @@ class ShiftRecordStore {
   }
 
   /// Appends [record], or replaces the existing entry with the same id.
-  Future<void> upsert(ShiftRecord record) => _enqueue(() async {
-        final all = await readAll();
-        final i = all.indexWhere((r) => r.id == record.id);
-        if (i >= 0) {
-          all[i] = record;
-        } else {
-          all.add(record);
-        }
-        await _write(all);
-      });
+  /// Pass [external] = true when the change is made outside the Shift Entry
+  /// form (e.g. History), so the form reloads.
+  Future<void> upsert(ShiftRecord record, {bool external = false}) async {
+    await _enqueue(() async {
+      final all = await readAll();
+      final i = all.indexWhere((r) => r.id == record.id);
+      if (i >= 0) {
+        all[i] = record;
+      } else {
+        all.add(record);
+      }
+      await _write(all);
+    });
+    revision.value++;
+    if (external) importedRevision.value++;
+  }
 
   /// The whole file as text, ready to be copied to a backup.
   Future<String> exportJson() async => _encode(await readAll());
@@ -119,7 +130,10 @@ class ShiftRecordStore {
       }
       if (changed > 0) await _write(byId.values.toList());
     });
-    if (changed > 0) importedRevision.value++;
+    if (changed > 0) {
+      revision.value++;
+      importedRevision.value++;
+    }
     return ImportResult(total: incoming.length, changed: changed);
   }
 
