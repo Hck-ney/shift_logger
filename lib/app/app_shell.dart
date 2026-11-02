@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-
+import 'dart:async';
+import '../core/utils/time_formatters.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
@@ -20,7 +21,6 @@ const _destinations = <_Destination>[
   _Destination('Profile', Icons.account_circle_outlined),
 ];
 
-/// Hosts the top header and bottom navigation shared by all main tabs.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -53,7 +53,7 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-class _AppHeader extends StatelessWidget implements PreferredSizeWidget {
+class _AppHeader extends StatefulWidget implements PreferredSizeWidget {
   const _AppHeader({required this.subtitle});
   final String subtitle;
 
@@ -61,7 +61,55 @@ class _AppHeader extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(64);
 
   @override
+  State<_AppHeader> createState() => _AppHeaderState();
+}
+
+class _AppHeaderState extends State<_AppHeader> with WidgetsBindingObserver {
+  DateTime _today = DateTime.now();
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnightRefresh();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Refresh when the app comes back to the foreground...
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      setState(() => _today = DateTime.now());
+      _scheduleMidnightRefresh();
+    }
+  }
+
+  // ...and when the clock passes midnight while the app stays open.
+  void _scheduleMidnightRefresh() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(
+      nextMidnight.difference(now) + const Duration(seconds: 1),
+          () {
+        if (!mounted) return;
+        setState(() => _today = DateTime.now());
+        _scheduleMidnightRefresh();
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final dateText = formatShiftDate(_today); // e.g. "Monday, Nov 2"
+
     return Material(
       color: AppColors.surface.withValues(alpha: 0.9),
       elevation: 0.5,
@@ -74,40 +122,77 @@ class _AppHeader extends StatelessWidget implements PreferredSizeWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.margin),
             child: Row(
               children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryContainer,
-                    borderRadius: BorderRadius.circular(8),
+                // Left: logo + app name
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.schedule,
+                            size: 20, color: Colors.white),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('ShiftLog', style: AppTextStyles.titleMd),
+                            Text(
+                              widget.subtitle,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.caption
+                                  .copyWith(color: AppColors.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  child: const Icon(Icons.schedule, size: 20, color: Colors.white),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('ShiftLog', style: AppTextStyles.titleMd),
-                    Text(
-                      subtitle,
-                      style: AppTextStyles.caption
-                          .copyWith(color: AppColors.onSurfaceVariant),
+                // Right: today's date, clearly labelled
+                Semantics(
+                  label: 'Today, $dateText',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.25)),
                     ),
-                  ],
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.1), width: 2),
-                  ),
-                  child: const CircleAvatar(
-                    radius: 14,
-                    backgroundColor: AppColors.surfaceContainerHigh,
-                    child: Icon(Icons.person, size: 18, color: AppColors.primary),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.today,
+                            size: 20, color: AppColors.primary),
+                        const SizedBox(width: 6),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TODAY',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                                fontSize: 10,
+                                height: 1.2,
+                              ),
+                            ),
+                            Text(dateText, style: AppTextStyles.titleMd),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
