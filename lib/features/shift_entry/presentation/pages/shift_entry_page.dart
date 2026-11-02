@@ -9,7 +9,6 @@ import '../widgets/overtime_card.dart';
 import '../widgets/register_float_card.dart';
 import '../widgets/shift_hours_card.dart';
 import '../widgets/shift_summary_card.dart';
-import '../widgets/storage_access_card.dart';
 
 class ShiftEntryPage extends StatefulWidget {
   const ShiftEntryPage({super.key});
@@ -49,10 +48,6 @@ class _ShiftEntryPageState extends State<ShiftEntryPage> {
               AppSpacing.xl,
             ),
             children: [
-              if (_controller.needsStorageAccess) ...[
-                StorageAccessCard(onAllow: _controller.requestStorageAccess),
-                gap,
-              ],
               ShiftSummaryCard(controller: _controller),
               gap,
               ShiftHoursCard(controller: _controller),

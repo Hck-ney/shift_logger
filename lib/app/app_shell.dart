@@ -4,6 +4,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
 import '../core/theme/app_typography.dart';
 import '../features/shift_entry/presentation/pages/shift_entry_page.dart';
+import '../features/profile/presentation/pages/profile_page.dart';
 
 class _Destination {
   const _Destination(this.label, this.icon);
@@ -36,9 +37,11 @@ class _AppShellState extends State<AppShell> {
       appBar: _AppHeader(subtitle: _destinations[_index].label),
       body: IndexedStack(
         index: _index,
-        children: [
-          const ShiftEntryPage(),
-          for (final d in _destinations.skip(1)) _PlaceholderPage(title: d.label),
+        children: const [
+          ShiftEntryPage(),
+          _PlaceholderPage(title: 'History'),
+          _PlaceholderPage(title: 'Approvals'),
+          ProfilePage(),
         ],
       ),
       bottomNavigationBar: _AppBottomNav(

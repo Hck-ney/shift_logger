@@ -1,83 +1,68 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/shift_record.dart';
-import 'storage_access.dart';
 
-/// Keeps every day's form in ONE JSON file:
+class BackupFormatException implements Exception {
+  const BackupFormatException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class ImportResult {
+  const ImportResult({required this.total, required this.changed});
+
+  /// Days found in the backup file.
+  final int total;
+
+  /// Days that were added or replaced with a newer version.
+  final int changed;
+}
+
+/// Keeps every day's form in ONE JSON file in the app's private folder:
 ///
 /// { "app": "shiftlog", "version": 1, "records": [ {day 1}, {day 2}, ... ] }
 ///
-/// Where the file lives:
-///  * Storage access granted -> Documents/ShiftLog/shiftlog_records.json
-///    (public folder: survives uninstall, and is read again after reinstall)
-///  * Not granted yet        -> the app's private folder (lost on uninstall).
-///    Once access is granted, that private file is merged into the public one.
-///
 /// [upsert] adds a new day to the end, or replaces that day's entry if it
 /// already exists (a draft becoming submitted). Other days are never touched.
+///
+/// This is a shared instance (one queue for all writes).
 class ShiftRecordStore {
-  ShiftRecordStore({this.fileName = 'shiftlog_records.json'});
+  ShiftRecordStore._();
+  static final ShiftRecordStore _shared = ShiftRecordStore._();
+  factory ShiftRecordStore() => _shared;
 
-  final String fileName;
+  static const fileName = 'shiftlog_records.json';
 
-  // Writes run one after another so two quick saves can't overwrite each other.
+  /// Increases after a backup is imported, so open screens can reload.
+  final ValueNotifier<int> importedRevision = ValueNotifier<int>(0);
+
+  File? _file;
   Future<void> _queue = Future<void>.value();
 
-  // ---- access ----
-
-  /// True on Android when the user still needs to allow file access.
-  Future<bool> get needsPublicAccess async =>
-      StorageAccess.isSupported && !await StorageAccess.hasAccess();
-
-  Future<bool> requestPublicAccess() => StorageAccess.request();
-
-  // ---- locations ----
-
-  Future<File> _privateFile() async {
+  Future<File> _resolve() async {
+    if (_file != null) return _file!;
     final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/$fileName');
+    return _file = File('${dir.path}/$fileName');
   }
-
-  Future<File> _publicFile() async {
-    final dir = Directory(StorageAccess.publicDirPath);
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return File('${dir.path}/$fileName');
-  }
-
-  /// The file used right now. When public access is available, anything
-  /// saved earlier in the private file is merged in first.
-  Future<File> _activeFile() async {
-    if (!await StorageAccess.hasAccess()) return _privateFile();
-    final pub = await _publicFile();
-    await _mergePrivateInto(pub);
-    return pub;
-  }
-
-  /// Full path of the file currently in use.
-  Future<String> filePath() async => (await _activeFile()).path;
-
-  Future<void> _mergePrivateInto(File pub) async {
-    final priv = await _privateFile();
-    if (!await priv.exists()) return;
-
-    final byId = {for (final r in await _readFile(pub)) r.id: r};
-    for (final r in await _readFile(priv)) {
-      final current = byId[r.id];
-      if (current == null || r.updatedAt.isAfter(current.updatedAt)) {
-        byId[r.id] = r;
-      }
-    }
-    await _writeFile(pub, byId.values.toList());
-    await priv.rename('${priv.path}.migrated');
-  }
-
-  // ---- reading / writing ----
 
   /// All records, oldest day first.
-  Future<List<ShiftRecord>> readAll() async => _readFile(await _activeFile());
+  Future<List<ShiftRecord>> readAll() async {
+    final file = await _resolve();
+    if (!await file.exists()) return [];
+    try {
+      final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      return _recordsFrom(json);
+    } catch (_) {
+      // Keep the unreadable file instead of overwriting it with an empty one.
+      await file.rename('${file.path}.corrupt');
+      return [];
+    }
+  }
 
   Future<ShiftRecord?> find(String id) async {
     for (final r in await readAll()) {
@@ -88,46 +73,78 @@ class ShiftRecordStore {
 
   /// Appends [record], or replaces the existing entry with the same id.
   Future<void> upsert(ShiftRecord record) => _enqueue(() async {
-        final file = await _activeFile();
-        final all = await _readFile(file);
+        final all = await readAll();
         final i = all.indexWhere((r) => r.id == record.id);
         if (i >= 0) {
           all[i] = record;
         } else {
           all.add(record);
         }
-        await _writeFile(file, all);
+        await _write(all);
       });
 
-  Future<List<ShiftRecord>> _readFile(File file) async {
-    if (!await file.exists()) return [];
+  /// The whole file as text, ready to be copied to a backup.
+  Future<String> exportJson() async => _encode(await readAll());
+
+  /// Merges a backup file's text into the records. Days that already exist
+  /// are only replaced when the backup's version is newer.
+  /// Throws [BackupFormatException] if the text is not a ShiftLog backup.
+  Future<ImportResult> importJson(String text) async {
+    final List<ShiftRecord> incoming;
     try {
-      final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      return [
+      final json = jsonDecode(text);
+      if (json is! Map<String, dynamic> || json['app'] != 'shiftlog') {
+        throw const BackupFormatException('That is not a ShiftLog backup file.');
+      }
+      if ((json['version'] as int? ?? 0) > 1) {
+        throw const BackupFormatException(
+            'This backup was made by a newer version of the app.');
+      }
+      incoming = _recordsFrom(json);
+    } on BackupFormatException {
+      rethrow;
+    } catch (_) {
+      throw const BackupFormatException('That backup file is damaged.');
+    }
+
+    var changed = 0;
+    await _enqueue(() async {
+      final byId = {for (final r in await readAll()) r.id: r};
+      for (final r in incoming) {
+        final current = byId[r.id];
+        if (current == null || r.updatedAt.isAfter(current.updatedAt)) {
+          byId[r.id] = r;
+          changed++;
+        }
+      }
+      if (changed > 0) await _write(byId.values.toList());
+    });
+    if (changed > 0) importedRevision.value++;
+    return ImportResult(total: incoming.length, changed: changed);
+  }
+
+  // ---- internals ----
+
+  List<ShiftRecord> _recordsFrom(Map<String, dynamic> json) => [
         for (final r in (json['records'] as List? ?? const []))
           ShiftRecord.fromJson(r as Map<String, dynamic>),
       ];
-    } catch (_) {
-      // Keep the unreadable file instead of overwriting it with an empty one.
-      await file.rename('${file.path}.corrupt');
-      return [];
-    }
-  }
 
-  Future<void> _writeFile(File file, List<ShiftRecord> records) async {
+  String _encode(List<ShiftRecord> records) {
     records.sort((a, b) => a.date.compareTo(b.date));
-    final payload = {
+    return const JsonEncoder.withIndent('  ').convert({
       'app': 'shiftlog',
       'version': 1,
       'records': [for (final r in records) r.toJson()],
-    };
+    });
+  }
+
+  Future<void> _write(List<ShiftRecord> records) async {
+    final file = await _resolve();
     // Write to a temp file, then rename: a crash mid-write can't corrupt
     // the real file.
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(payload),
-      flush: true,
-    );
+    await tmp.writeAsString(_encode(records), flush: true);
     await tmp.rename(file.path);
   }
 

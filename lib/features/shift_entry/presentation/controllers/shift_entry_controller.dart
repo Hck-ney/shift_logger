@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../backup/data/backup_service.dart';
 import '../../data/shift_record_store.dart';
 import '../../domain/manager.dart';
 import '../../domain/overtime_calculator.dart';
@@ -8,15 +11,23 @@ import '../../domain/shift_record.dart';
 
 enum SubmissionStatus { draft, submitting, submitted }
 
-/// State for the Shift Entry screen. Saves to a single records file
-/// through [ShiftRecordStore].
+/// State for the Shift Entry screen. Saves to a single records file through
+/// [ShiftRecordStore] and copies it to Documents/ShiftLog via [BackupService].
 class ShiftEntryController extends ChangeNotifier {
-  ShiftEntryController({DateTime? date, ShiftRecordStore? store})
-      : date = date ?? DateTime.now(),
-        _store = store ?? ShiftRecordStore();
+  ShiftEntryController({
+    DateTime? date,
+    ShiftRecordStore? store,
+    BackupService? backup,
+  })  : date = date ?? DateTime.now(),
+        _store = store ?? ShiftRecordStore(),
+        _backup = backup ?? BackupService() {
+    // Reload the form after a backup is restored from the Profile tab.
+    _store.importedRevision.addListener(_onStoreImported);
+  }
 
   final DateTime date;
   final ShiftRecordStore _store;
+  final BackupService _backup;
 
   double _timeIn = 8.0;
   double _timeOut = 19.0;
@@ -27,7 +38,6 @@ class ShiftEntryController extends ChangeNotifier {
   SubmissionStatus _status = SubmissionStatus.draft;
   bool _draftJustSaved = false;
   bool _disposed = false;
-  bool _needsStorageAccess = false;
 
   double get timeIn => _timeIn;
   double get timeOut => _timeOut;
@@ -37,10 +47,6 @@ class ShiftEntryController extends ChangeNotifier {
   String get notes => _notes;
   SubmissionStatus get status => _status;
   bool get draftJustSaved => _draftJustSaved;
-
-  /// True on Android until the user allows file access (needed so the
-  /// records file can live in Documents/ShiftLog and survive an uninstall).
-  bool get needsStorageAccess => _needsStorageAccess;
 
   static const double scheduledHours = OvertimeCalculator.defaultBaseline;
 
@@ -60,17 +66,16 @@ class ShiftEntryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _store.importedRevision.removeListener(_onStoreImported);
     super.dispose();
   }
 
+  void _onStoreImported() => load();
+
   /// Fills the form from today's entry in the file, if there is one.
   Future<void> load() async {
-    _needsStorageAccess = await _store.needsPublicAccess;
     final saved = await _store.find(ShiftRecord.keyFor(date));
-    if (saved == null) {
-      notifyListeners();
-      return;
-    }
+    if (saved == null) return;
     _timeIn = saved.timeIn;
     _timeOut = saved.timeOut;
     _manager = Manager.all.where((m) => m.id == saved.managerId).firstOrNull;
@@ -81,13 +86,6 @@ class ShiftEntryController extends ChangeNotifier {
         ? SubmissionStatus.submitted
         : SubmissionStatus.draft;
     notifyListeners();
-  }
-
-  /// Asks for file access, then reloads (this also picks up records left
-  /// in the public folder by a previous install).
-  Future<void> requestStorageAccess() async {
-    final granted = await _store.requestPublicAccess();
-    if (granted) await load();
   }
 
   ShiftRecord _toRecord(RecordStatus status) => ShiftRecord(
@@ -103,6 +101,14 @@ class ShiftEntryController extends ChangeNotifier {
         overAmount: _drawerOver,
         notes: _notes,
       );
+
+  /// Copies the records file to Documents/ShiftLog. Never blocks or fails
+  /// a save: if the copy doesn't work, the private file is still correct.
+  Future<void> _autoBackup() async {
+    try {
+      await _backup.backup(await _store.exportJson());
+    } catch (_) {}
+  }
 
   void setTimeIn(double? value) {
     if (value == null) return;
@@ -151,6 +157,7 @@ class ShiftEntryController extends ChangeNotifier {
 
   Future<void> saveDraft() async {
     await _store.upsert(_toRecord(RecordStatus.draft));
+    unawaited(_autoBackup());
     _draftJustSaved = true;
     notifyListeners();
     await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -165,6 +172,7 @@ class ShiftEntryController extends ChangeNotifier {
     try {
       await _store.upsert(_toRecord(RecordStatus.submitted));
       _status = SubmissionStatus.submitted;
+      unawaited(_autoBackup());
     } catch (_) {
       _status = SubmissionStatus.draft; // let the user try again
       rethrow;
