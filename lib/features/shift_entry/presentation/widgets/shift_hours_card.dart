@@ -31,12 +31,8 @@ class ShiftHoursCard extends StatelessWidget {
           SectionHeader(
             icon: Icons.schedule,
             iconSize: 22,
-            title: 'Shift Hours & Roster',
-            titleStyle: AppTextStyles.headlineSm,
-            trailing: const _LaneBadge(
-              label: 'Lane 8',
-              icon: Icons.shopping_cart_outlined,
-            ),
+            title: 'Shift Hours',
+            titleStyle: AppTextStyles.headlineSm
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -122,20 +118,7 @@ class ShiftHoursCard extends StatelessWidget {
                         style: AppTextStyles.caption
                             .copyWith(color: AppColors.onSurfaceVariant),
                       )
-                    : Row(
-                        children: [
-                          const Icon(Icons.verified_user_outlined,
-                              size: 14, color: AppColors.tertiary),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Supervisor on duty at North Gate Operations',
-                              style: AppTextStyles.caption.copyWith(
-                                  color: AppColors.onSurfaceVariant),
-                            ),
-                          ),
-                        ],
-                      ),
+                    : Row(),
             child: AppDropdownField<Supervisor?>(
               value: controller.supervisor,
               hint: 'Select Supervisor...',

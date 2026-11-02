@@ -290,7 +290,7 @@ class _ReadOnlyView extends StatelessWidget {
   const _ReadOnlyView({required this.record});
   final ShiftRecord record;
 
-  String _money(double v) => '\$${v.toStringAsFixed(2)}';
+  String _money(double v) => '₱${v.toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {
