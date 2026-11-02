@@ -42,7 +42,7 @@ class RegisterFloatCard extends StatelessWidget {
             children: [
               Expanded(
                 child: LabeledField(
-                  label: 'Short (\$)',
+                  label: 'Short (₱)',
                   labelColor: AppColors.onSurface,
                   helper: Text('Cash shortage amount',
                       style: AppTextStyles.caption
@@ -56,7 +56,7 @@ class RegisterFloatCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: LabeledField(
-                  label: 'Over (\$)',
+                  label: 'Over (₱)',
                   labelColor: AppColors.onSurface,
                   helper: Text('Cash surplus amount',
                       style: AppTextStyles.caption
@@ -130,7 +130,7 @@ class _MoneyFieldState extends State<_MoneyField> {
               AppTextStyles.labelNumericMd.copyWith(color: AppColors.outline),
           prefixIcon: Padding(
             padding: const EdgeInsets.only(left: 12, right: 4),
-            child: Text('\$',
+            child: Text('₱',
                 style: AppTextStyles.labelNumericMd
                     .copyWith(color: AppColors.onSurfaceVariant)),
           ),

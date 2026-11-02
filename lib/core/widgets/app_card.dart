@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// White rounded surface used by every section.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
