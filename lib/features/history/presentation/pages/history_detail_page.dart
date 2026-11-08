@@ -306,6 +306,8 @@ class _ReadOnlyView extends StatelessWidget {
             _Row('Time In', formatClock(record.timeIn), mono: true),
             _Row('Time Out', formatClock(record.timeOut), mono: true),
             _Row('Total', '${ot.totalHours.toStringAsFixed(1)} hrs', mono: true),
+            _Row('Break', '${ot.breakHours.toStringAsFixed(1)} hrs', mono: true),
+            _Row('Worked', '${ot.workedHours.toStringAsFixed(1)} hrs', mono: true),
             _Row(
               'Overtime',
               ot.hasOvertime

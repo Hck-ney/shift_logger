@@ -23,7 +23,7 @@ class _ShiftEntryPageState extends State<ShiftEntryPage> {
   @override
   void initState() {
     super.initState();
-    _controller.load(); // fills the form from today's saved entry, if any
+    _controller.load();
   }
 
   @override

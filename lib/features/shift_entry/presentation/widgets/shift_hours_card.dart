@@ -12,6 +12,7 @@ import '../../domain/manager.dart';
 import '../../domain/shift_options.dart';
 import '../../domain/supervisor.dart';
 import '../controllers/shift_entry_controller.dart';
+import '../../domain/overtime_calculator.dart';
 
 class ShiftHoursCard extends StatelessWidget {
   const ShiftHoursCard({super.key, required this.controller});
@@ -19,9 +20,6 @@ class ShiftHoursCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Today: only one of Manager / Supervisor is needed, so the required
-    // asterisk disappears from both once either is filled in.
-    // Previous days: neither is required.
     final needsApprover = controller.requireApprover && !controller.hasApprover;
 
     return AppCard(
@@ -32,7 +30,7 @@ class ShiftHoursCard extends StatelessWidget {
             icon: Icons.schedule,
             iconSize: 22,
             title: 'Shift Hours',
-            titleStyle: AppTextStyles.headlineSm
+            titleStyle: AppTextStyles.headlineSm,
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -47,11 +45,7 @@ class ShiftHoursCard extends StatelessWidget {
                     onChanged: controller.setTimeIn,
                     items: [
                       for (final t in ShiftOptions.timeInOptions)
-                        DropdownMenuItem(
-                          value: t,
-                          child: Text(formatClock(t),
-                              style: AppTextStyles.labelNumericMd),
-                        ),
+                        DropdownMenuItem(value: t, child: _TimeLabel(t)),
                     ],
                   ),
                 ),
@@ -66,16 +60,35 @@ class ShiftHoursCard extends StatelessWidget {
                     onChanged: controller.setTimeOut,
                     items: [
                       for (final t in ShiftOptions.timeOutOptions)
-                        DropdownMenuItem(
-                          value: t,
-                          child: Text(formatClock(t),
-                              style: AppTextStyles.labelNumericMd),
-                        ),
+                        DropdownMenuItem(value: t, child: _TimeLabel(t)),
                     ],
                   ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          LabeledField(
+            label: 'Break',
+            helper: Text(
+              'Overtime counts after '
+                  '${OvertimeCalculator.standardWorkHours.toStringAsFixed(0)} hours '
+                  'of work (break not included)',
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.onSurfaceVariant),
+            ),
+            child: AppDropdownField<double>(
+              value: controller.breakHours,
+              onChanged: controller.setBreakHours,
+              items: [
+                for (final b in ShiftOptions.breakOptions)
+                  DropdownMenuItem(
+                    value: b,
+                    child: Text(_breakLabel(b),
+                        style: AppTextStyles.labelNumericMd),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           LabeledField(
@@ -108,17 +121,17 @@ class ShiftHoursCard extends StatelessWidget {
             required: needsApprover,
             helper: needsApprover
                 ? Text(
-                    'Fill in at least one: Manager Approver or Supervisor',
-                    style: AppTextStyles.caption
-                        .copyWith(color: AppColors.error),
-                  )
+              'Fill in at least one: Manager Approver or Supervisor',
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.error),
+            )
                 : !controller.requireApprover
-                    ? Text(
-                        'Manager and Supervisor are optional for previous days',
-                        style: AppTextStyles.caption
-                            .copyWith(color: AppColors.onSurfaceVariant),
-                      )
-                    : Row(),
+                ? Text(
+              'Manager and Supervisor are optional for previous days',
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.onSurfaceVariant),
+            )
+                : null,
             child: AppDropdownField<Supervisor?>(
               value: controller.supervisor,
               hint: 'Select Supervisor...',
@@ -146,33 +159,49 @@ class ShiftHoursCard extends StatelessWidget {
   }
 }
 
-/// Small badge with an icon, used for the lane label in the card header.
-class _LaneBadge extends StatelessWidget {
-  const _LaneBadge({required this.label, required this.icon});
+/// "5:00 PM (17:00)": the 12-hour time, then the 24-hour (military) time
+/// in a lighter shade. Shrinks slightly on narrow screens instead of
+/// overflowing the dropdown.
+class _TimeLabel extends StatelessWidget {
+  const _TimeLabel(this.hours);
 
-  final String label;
-  final IconData icon;
+  /// Decimal hours, e.g. 17.5 = 5:30 PM.
+  final double hours;
+
+  String get _military {
+    final h = hours.floor();
+    final m = ((hours - h) * 60).round();
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppColors.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTextStyles.caption
-                .copyWith(color: AppColors.onSurfaceVariant),
-          ),
-        ],
+    final base = AppTextStyles.labelNumericMd;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: formatClock(hours), style: base),
+            TextSpan(
+              text: ' ($_military)',
+              style: base.copyWith(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
       ),
     );
   }
+}
+
+String _breakLabel(double hours) {
+  final whole = hours == hours.roundToDouble();
+  final n = whole ? hours.toInt().toString() : hours.toString();
+  return '$n ${hours == 1 ? 'hour' : 'hours'}';
 }

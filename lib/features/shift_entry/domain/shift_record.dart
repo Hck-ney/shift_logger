@@ -2,8 +2,6 @@ import 'overtime_calculator.dart';
 
 enum RecordStatus { draft, submitted }
 
-/// One day's shift form. There is exactly one record per calendar day,
-/// identified by its date key (e.g. "2026-11-01").
 class ShiftRecord {
   const ShiftRecord({
     required this.id,
@@ -12,6 +10,7 @@ class ShiftRecord {
     required this.timeOut,
     required this.status,
     required this.updatedAt,
+    this.breakHours = OvertimeCalculator.defaultBreakHours,
     this.managerId,
     this.managerName,
     this.supervisorId,
@@ -33,6 +32,7 @@ class ShiftRecord {
   final double timeOut;
   final RecordStatus status;
   final DateTime updatedAt;
+  final double breakHours;
   final String? managerId;
   final String? managerName;
   final String? supervisorId;
@@ -43,8 +43,11 @@ class ShiftRecord {
 
   bool get isSubmitted => status == RecordStatus.submitted;
 
-  OvertimeResult get overtime =>
-      OvertimeCalculator.calculate(timeIn: timeIn, timeOut: timeOut);
+  OvertimeResult get overtime => OvertimeCalculator.calculate(
+    timeIn: timeIn,
+    timeOut: timeOut,
+    breakHours: breakHours,
+  );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -53,6 +56,7 @@ class ShiftRecord {
         'timeOut': timeOut,
         'status': status.name,
         'updatedAt': updatedAt.toIso8601String(),
+        'breakHours': breakHours,
         'managerId': managerId,
         'managerName': managerName,
         'supervisorId': supervisorId,
@@ -72,6 +76,8 @@ class ShiftRecord {
           orElse: () => RecordStatus.draft,
         ),
         updatedAt: DateTime.parse(json['updatedAt'] as String),
+        breakHours: (json['breakHours'] as num?)?.toDouble() ??
+        OvertimeCalculator.defaultBreakHours,
         managerId: json['managerId'] as String?,
         managerName: json['managerName'] as String?,
         supervisorId: json['supervisorId'] as String?,

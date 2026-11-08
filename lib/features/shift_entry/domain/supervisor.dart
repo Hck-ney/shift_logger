@@ -6,9 +6,10 @@ class Supervisor {
 
   String get displayName => name;
 
-  // Placeholder names: replace with your real supervisors.
   static const all = <Supervisor>[
     Supervisor(id: 'marilyn', name: 'Marilyn'),
-    Supervisor(id: 'aryan', name: 'Aryan')
+    Supervisor(id: 'aryan', name: 'Aryan'),
+    Supervisor(id: 'ella', name: 'Ella'),
+    Supervisor(id: 'charm', name: 'Charm')
   ];
 }

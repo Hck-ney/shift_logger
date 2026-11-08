@@ -16,6 +16,8 @@ class OvertimeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ot = controller.overtime;
+    final breakText =
+        '${ot.breakHours.toStringAsFixed(0)} hr${ot.breakHours == 1 ? '' : 's'}';
 
     return AppCard(
       child: Column(
@@ -28,6 +30,7 @@ class OvertimeCard extends StatelessWidget {
             trailing: PillBadge(label: 'Automated', radius: 999),
           ),
           const SizedBox(height: AppSpacing.sm),
+
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -50,6 +53,13 @@ class OvertimeCard extends StatelessWidget {
                       '${formatClock(controller.timeOut)} '
                       '(${ot.totalHours.toStringAsFixed(1)} hrs)',
                   style: AppTextStyles.labelNumericMd,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _InfoRow(label: 'Break', value: breakText),
+                const SizedBox(height: 4),
+                _InfoRow(
+                  label: 'Worked (after break)',
+                  value: '${ot.workedHours.toStringAsFixed(1)} hrs',
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Align(
@@ -99,6 +109,25 @@ class _OtPill extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: AppTextStyles.bodySm
+                .copyWith(color: AppColors.onSurfaceVariant)),
+        Text(value,
+            style: AppTextStyles.labelNumericMd.copyWith(fontSize: 12)),
+      ],
     );
   }
 }

@@ -45,8 +45,7 @@ class ShiftSummaryCard extends StatelessWidget {
                 Expanded(
                   child: _Metric(
                     label: 'Scheduled',
-                    value:
-                        '${ShiftEntryController.scheduledHours.toStringAsFixed(1)} hrs',
+                    value: '${ot.baselineHours.toStringAsFixed(1)} hrs',
                     alignment: CrossAxisAlignment.start,
                   ),
                 ),

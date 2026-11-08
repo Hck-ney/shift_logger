@@ -43,6 +43,7 @@ class ShiftEntryController extends ChangeNotifier {
 
   double _timeIn = 8.0;
   double _timeOut = 19.0;
+  double _breakHours = OvertimeCalculator.defaultBreakHours;
   Manager? _manager = Manager.all.first;
   Supervisor? _supervisor;
   double _drawerShort = 0;
@@ -54,6 +55,7 @@ class ShiftEntryController extends ChangeNotifier {
 
   double get timeIn => _timeIn;
   double get timeOut => _timeOut;
+  double get breakHours => _breakHours;
   Manager? get manager => _manager;
   Supervisor? get supervisor => _supervisor;
 
@@ -77,10 +79,11 @@ class ShiftEntryController extends ChangeNotifier {
   SubmissionStatus get status => _status;
   bool get draftJustSaved => _draftJustSaved;
 
-  static const double scheduledHours = OvertimeCalculator.defaultBaseline;
-
-  OvertimeResult get overtime =>
-      OvertimeCalculator.calculate(timeIn: _timeIn, timeOut: _timeOut);
+  OvertimeResult get overtime => OvertimeCalculator.calculate(
+    timeIn: _timeIn,
+    timeOut: _timeOut,
+    breakHours: _breakHours,
+  );
 
   bool get canSubmit =>
       approverOk &&
@@ -110,6 +113,7 @@ class ShiftEntryController extends ChangeNotifier {
     if (saved == null) return;
     _timeIn = saved.timeIn;
     _timeOut = saved.timeOut;
+    _breakHours = saved.breakHours;
     _manager = Manager.all.where((m) => m.id == saved.managerId).firstOrNull;
     _supervisor =
         Supervisor.all.where((s) => s.id == saved.supervisorId).firstOrNull;
@@ -127,6 +131,7 @@ class ShiftEntryController extends ChangeNotifier {
         date: DateTime(date.year, date.month, date.day),
         timeIn: _timeIn,
         timeOut: _timeOut,
+        breakHours: _breakHours,
         status: status,
         updatedAt: DateTime.now(),
         managerId: _manager?.id,
@@ -155,6 +160,12 @@ class ShiftEntryController extends ChangeNotifier {
   void setTimeOut(double? value) {
     if (value == null) return;
     _timeOut = value;
+    notifyListeners();
+  }
+
+  void setBreakHours(double? value) {
+    if (value == null) return;
+    _breakHours = value;
     notifyListeners();
   }
 
