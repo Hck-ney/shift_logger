@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/shift_record.dart';
+import '../../profile/domain/user_profile.dart';
 
 class BackupFormatException implements Exception {
   const BackupFormatException(this.message);
@@ -76,6 +77,30 @@ class ShiftRecordStore {
     return null;
   }
 
+  Future<Map<String, dynamic>?> _readJson() async {
+    final file = await _resolve();
+    if (!await file.exists()) return null;
+    try {
+      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<UserProfile> readProfile() async {
+    final raw = (await _readJson())?['profile'];
+    return raw is Map<String, dynamic>
+        ? UserProfile.fromJson(raw)
+        : const UserProfile();
+  }
+
+  Future<void> saveProfile(UserProfile profile) async {
+    await _enqueue(() async {
+      await _write(await readAll(), profile: profile.toJson());
+    });
+    revision.value++;
+  }
+
   /// Appends [record], or replaces the existing entry with the same id.
   /// Pass [external] = true when the change is made outside the Shift Entry
   /// form (e.g. History), so the form reloads.
@@ -95,13 +120,17 @@ class ShiftRecordStore {
   }
 
   /// The whole file as text, ready to be copied to a backup.
-  Future<String> exportJson() async => _encode(await readAll());
+  Future<String> exportJson() async => _encode(
+    await readAll(),
+    profile: (await _readJson())?['profile'],
+  );
 
   /// Merges a backup file's text into the records. Days that already exist
   /// are only replaced when the backup's version is newer.
   /// Throws [BackupFormatException] if the text is not a ShiftLog backup.
   Future<ImportResult> importJson(String text) async {
     final List<ShiftRecord> incoming;
+    final Map<String, dynamic>? incomingProfile;
     try {
       final json = jsonDecode(text);
       if (json is! Map<String, dynamic> || json['app'] != 'shiftlog') {
@@ -112,6 +141,7 @@ class ShiftRecordStore {
             'This backup was made by a newer version of the app.');
       }
       incoming = _recordsFrom(json);
+      incomingProfile = json['profile'] as Map<String, dynamic>?;
     } on BackupFormatException {
       rethrow;
     } catch (_) {
@@ -119,6 +149,7 @@ class ShiftRecordStore {
     }
 
     var changed = 0;
+    var adoptedProfile = false;
     await _enqueue(() async {
       final byId = {for (final r in await readAll()) r.id: r};
       for (final r in incoming) {
@@ -128,8 +159,19 @@ class ShiftRecordStore {
           changed++;
         }
       }
-      if (changed > 0) await _write(byId.values.toList());
+      // A backup's profile is only used if this device has none yet.
+      final adopt =
+          incomingProfile != null && (await readProfile()).isEmpty;
+      if (changed > 0 || adopt) {
+        await _write(byId.values.toList(),
+            profile: adopt ? incomingProfile : null);
+        adoptedProfile = adopt;
+      }
     });
+    if (changed > 0 || adoptedProfile) {
+      revision.value++;
+      importedRevision.value++;
+    }
     if (changed > 0) {
       revision.value++;
       importedRevision.value++;
@@ -144,21 +186,25 @@ class ShiftRecordStore {
           ShiftRecord.fromJson(r as Map<String, dynamic>),
       ];
 
-  String _encode(List<ShiftRecord> records) {
+  String _encode(List<ShiftRecord> records, {Object? profile}) {
     records.sort((a, b) => a.date.compareTo(b.date));
     return const JsonEncoder.withIndent('  ').convert({
       'app': 'shiftlog',
       'version': 1,
+      'profile': profile,
       'records': [for (final r in records) r.toJson()],
     });
   }
 
-  Future<void> _write(List<ShiftRecord> records) async {
+  Future<void> _write(List<ShiftRecord> records, {Object? profile}) async {
     final file = await _resolve();
+    // Saving records must never erase the profile: keep the stored one
+    // unless a new one is given.
+    final keep = profile ?? (await _readJson())?['profile'];
     // Write to a temp file, then rename: a crash mid-write can't corrupt
     // the real file.
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(_encode(records), flush: true);
+    await tmp.writeAsString(_encode(records, profile: keep), flush: true);
     await tmp.rename(file.path);
   }
 

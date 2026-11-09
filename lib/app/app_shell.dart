@@ -7,6 +7,7 @@ import '../core/theme/app_typography.dart';
 import '../features/shift_entry/presentation/pages/shift_entry_page.dart';
 import '../features/profile/presentation/pages/profile_page.dart';
 import '../features/history/presentation/pages/history_page.dart';
+import '../features/overview/presentation/pages/overview_page.dart';
 
 class _Destination {
   const _Destination(this.label, this.icon);
@@ -17,7 +18,7 @@ class _Destination {
 const _destinations = <_Destination>[
   _Destination('Shift Entry', Icons.timer_outlined),
   _Destination('History', Icons.history),
-  _Destination('Approvals', Icons.fact_check_outlined),
+  _Destination('Overview', Icons.insights_outlined),
   _Destination('Profile', Icons.account_circle_outlined),
 ];
 
@@ -38,10 +39,10 @@ class _AppShellState extends State<AppShell> {
       appBar: _AppHeader(subtitle: _destinations[_index].label),
       body: IndexedStack(
         index: _index,
-        children: const [
+        children: [
           ShiftEntryPage(),
           HistoryPage(),
-          _PlaceholderPage(title: 'Approvals'),
+          OverviewPage(onOpenProfile: () => setState(() => _index = 3)),
           ProfilePage(),
         ],
       ),
