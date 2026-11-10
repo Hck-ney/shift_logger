@@ -3,13 +3,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
-/// Copies the records file to Documents/ShiftLog (no permission needed on
-/// Android 10+), and lets the user pick a backup file to restore.
 class BackupService {
   static const _channel = MethodChannel('shiftlog/backup');
 
-  /// Name of the public copy in Documents/ShiftLog.
   static const backupFileName = 'shiftlog_backup.json';
 
   /// Public-folder backup is implemented for Android only.
@@ -24,10 +22,13 @@ class BackupService {
         'content': json,
       });
       return ok ?? false;
-    } on PlatformException {
+    } on PlatformException catch (e) {
+      debugPrint('Backup PlatformException: ${e.code} ${e.message}');
       return false;
     } on MissingPluginException {
-      return false; // MainActivity.kt not updated yet
+      debugPrint('Backup: native channel not found. MainActivity code is not '
+          'in the running app (or the app was only hot restarted).');
+      return false;
     }
   }
 
