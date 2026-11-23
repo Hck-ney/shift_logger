@@ -12,7 +12,6 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../backup/data/backup_service.dart';
 import '../../../backup/presentation/widgets/backup_card.dart';
 import '../../../shift_entry/data/shift_record_store.dart';
-import '../../domain/cutoff_calculator.dart';
 import '../../domain/user_profile.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -35,8 +34,6 @@ class _ProfilePageState extends State<ProfilePage> {
   DeductionTiming _pagibigWhen = DeductionTiming.every;
 
   UserProfile _saved = const UserProfile();
-  int _first = 7;
-  int _second = 20;
   bool _loaded = false;
   bool _saving = false;
 
@@ -61,23 +58,27 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // ---- form <-> profile ----
 
-  UserProfile get _form => UserProfile(
+  UserProfile get _form =>
+      UserProfile(
         name: _name.text.trim(),
         hourlyRate: double.tryParse(_rate.text) ?? 0,
         overtimeRate:
-            _otRate.text.trim().isEmpty ? null : double.tryParse(_otRate.text),
-        cutoffFirst: _first,
-        cutoffSecond: _second,
+        _otRate.text
+            .trim()
+            .isEmpty ? null : double.tryParse(_otRate.text),
+        cutoffFirst: _saved.cutoffFirst,
+        cutoffSecond: _saved.cutoffSecond,
+        cutoffOverrides: _saved.cutoffOverrides,
         sss: Deduction(_amount(_sss), _sssWhen),
         philhealth: Deduction(_amount(_philhealth), _philhealthWhen),
         pagibig: Deduction(_amount(_pagibig), _pagibigWhen),
       );
 
-  bool get _cutoffValid => _first < _second;
-  bool get _canSave => _form != _saved && _cutoffValid && !_saving;
+  bool get _canSave => _form != _saved && !_saving;
 
   static String _num(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+
   double _amount(TextEditingController c) => double.tryParse(c.text) ?? 0;
 
   void _setText(TextEditingController c, String v) {
@@ -88,8 +89,6 @@ class _ProfilePageState extends State<ProfilePage> {
     _setText(_name, p.name);
     _setText(_rate, p.hourlyRate == 0 ? '' : _num(p.hourlyRate));
     _setText(_otRate, p.overtimeRate == null ? '' : _num(p.overtimeRate!));
-    _first = p.cutoffFirst;
-    _second = p.cutoffSecond;
     _setText(_sss, p.sss.amount == 0 ? '' : _num(p.sss.amount));
     _setText(_philhealth,
         p.philhealth.amount == 0 ? '' : _num(p.philhealth.amount));
@@ -151,8 +150,6 @@ class _ProfilePageState extends State<ProfilePage> {
       children: [
         _detailsCard(),
         gap,
-        _cutoffCard(),
-        gap,
         _deductionsCard(),
         gap,
         SizedBox(
@@ -162,11 +159,11 @@ class _ProfilePageState extends State<ProfilePage> {
             onPressed: _canSave ? _save : null,
             icon: _saving
                 ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: Colors.white),
+            )
                 : const Icon(Icons.save_outlined, size: 18),
             label: Text(_canSave || _saving ? 'Save profile' : 'Profile saved'),
           ),
@@ -179,7 +176,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _detailsCard() {
     final rate = double.tryParse(_rate.text) ?? 0;
-    final otBlank = _otRate.text.trim().isEmpty;
+    final otBlank = _otRate.text
+        .trim()
+        .isEmpty;
     final ot = double.tryParse(_otRate.text) ?? 0;
 
     return AppCard(
@@ -225,7 +224,7 @@ class _ProfilePageState extends State<ProfilePage> {
             helper: Text(
               otBlank
                   ? 'Leave blank to use your pay per hour'
-                      '${rate > 0 ? ' (${formatPeso(rate)})' : ''}'
+                  '${rate > 0 ? ' (${formatPeso(rate)})' : ''}'
                   : 'Overtime hours are paid at ${formatPeso(ot)} per hour',
               style: AppTextStyles.caption
                   .copyWith(color: AppColors.onSurfaceVariant),
@@ -243,83 +242,15 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _cutoffCard() {
-    final days = [for (var d = 1; d <= 27; d++) d];
-
-    DropdownMenuItem<int> item(int d) => DropdownMenuItem(
-          value: d,
-          child: Text(ordinal(d), style: AppTextStyles.labelNumericMd),
-        );
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(
-            icon: Icons.calendar_month_outlined,
-            iconSize: 22,
-            title: 'Cutoff dates',
-            titleStyle: AppTextStyles.headlineSm,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your pay period closes on these days of every month.',
-            style: AppTextStyles.caption
-                .copyWith(color: AppColors.onSurfaceVariant),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: LabeledField(
-                  label: 'First cutoff',
-                  labelColor: AppColors.onSurface,
-                  child: AppDropdownField<int>(
-                    value: _first,
-                    items: [for (final d in days) item(d)],
-                    onChanged: (v) => setState(() => _first = v ?? _first),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: LabeledField(
-                  label: 'Second cutoff',
-                  labelColor: AppColors.onSurface,
-                  child: AppDropdownField<int>(
-                    value: _second,
-                    items: [for (final d in days) item(d)],
-                    onChanged: (v) => setState(() => _second = v ?? _second),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            _cutoffValid
-                ? 'Periods run the ${ordinal(_second + 1)} to the '
-                    '${ordinal(_first)}, and the ${ordinal(_first + 1)} to the '
-                    '${ordinal(_second)}.'
-                : 'The first cutoff must come before the second.',
-            style: AppTextStyles.caption.copyWith(
-              color: _cutoffValid ? AppColors.onSurfaceVariant : AppColors.error,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
   Widget _deductionsCard() {
     String timingLabel(DeductionTiming t) {
       switch (t) {
         case DeductionTiming.every:
           return 'Every cutoff';
         case DeductionTiming.first:
-          return 'Only the ${ordinal(_first)}';
+          return '1st cutoff only';
         case DeductionTiming.second:
-          return 'Only the ${ordinal(_second)}';
+          return '2nd cutoff only';
       }
     }
 
@@ -437,7 +368,8 @@ class _InputBox extends StatelessWidget {
         color: AppColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
+          BoxShadow(
+              color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
       child: TextField(
@@ -457,15 +389,15 @@ class _InputBox extends StatelessWidget {
           prefixIcon: prefix == null
               ? null
               : Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 4),
-                  child: Text(prefix!,
-                      style: style.copyWith(color: AppColors.onSurfaceVariant)),
-                ),
+            padding: const EdgeInsets.only(left: 12, right: 4),
+            child: Text(prefix!,
+                style: style.copyWith(color: AppColors.onSurfaceVariant)),
+          ),
           prefixIconConstraints:
-              const BoxConstraints(minWidth: 0, minHeight: 0),
+          const BoxConstraints(minWidth: 0, minHeight: 0),
           border: InputBorder.none,
           contentPadding:
-              const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         ),
       ),
     );

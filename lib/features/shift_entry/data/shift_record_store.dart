@@ -9,7 +9,9 @@ import '../../profile/domain/user_profile.dart';
 
 class BackupFormatException implements Exception {
   const BackupFormatException(this.message);
+
   final String message;
+
   @override
   String toString() => message;
 }
@@ -33,9 +35,18 @@ class ImportResult {
 ///
 /// This is a shared instance (one queue for all writes).
 class ShiftRecordStore {
-  ShiftRecordStore._();
+  ShiftRecordStore._() : _dir = null;
+
+  /// A store that keeps its file in [dir] instead of the app folder.
+  /// For tests only.
+  @visibleForTesting
+  ShiftRecordStore.forTesting(Directory dir) : _dir = dir;
+
   static final ShiftRecordStore _shared = ShiftRecordStore._();
+
   factory ShiftRecordStore() => _shared;
+
+  final Directory? _dir;
 
   static const fileName = 'shiftlog_records.json';
 
@@ -52,7 +63,7 @@ class ShiftRecordStore {
 
   Future<File> _resolve() async {
     if (_file != null) return _file!;
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = _dir ?? await getApplicationDocumentsDirectory();
     return _file = File('${dir.path}/$fileName');
   }
 
@@ -61,7 +72,8 @@ class ShiftRecordStore {
     final file = await _resolve();
     if (!await file.exists()) return [];
     try {
-      final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final json = jsonDecode(await file.readAsString()) as Map<String,
+          dynamic>;
       return _recordsFrom(json);
     } catch (_) {
       // Keep the unreadable file instead of overwriting it with an empty one.
@@ -120,10 +132,11 @@ class ShiftRecordStore {
   }
 
   /// The whole file as text, ready to be copied to a backup.
-  Future<String> exportJson() async => _encode(
-    await readAll(),
-    profile: (await _readJson())?['profile'],
-  );
+  Future<String> exportJson() async =>
+      _encode(
+        await readAll(),
+        profile: (await _readJson())?['profile'],
+      );
 
   /// Merges a backup file's text into the records. Days that already exist
   /// are only replaced when the backup's version is newer.
@@ -134,7 +147,8 @@ class ShiftRecordStore {
     try {
       final json = jsonDecode(text);
       if (json is! Map<String, dynamic> || json['app'] != 'shiftlog') {
-        throw const BackupFormatException('That is not a ShiftLog backup file.');
+        throw const BackupFormatException(
+            'That is not a ShiftLog backup file.');
       }
       if ((json['version'] as int? ?? 0) > 1) {
         throw const BackupFormatException(
@@ -181,7 +195,8 @@ class ShiftRecordStore {
 
   // ---- internals ----
 
-  List<ShiftRecord> _recordsFrom(Map<String, dynamic> json) => [
+  List<ShiftRecord> _recordsFrom(Map<String, dynamic> json) =>
+      [
         for (final r in (json['records'] as List? ?? const []))
           ShiftRecord.fromJson(r as Map<String, dynamic>),
       ];
