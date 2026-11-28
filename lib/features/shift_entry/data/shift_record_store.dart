@@ -186,10 +186,6 @@ class ShiftRecordStore {
       revision.value++;
       importedRevision.value++;
     }
-    if (changed > 0) {
-      revision.value++;
-      importedRevision.value++;
-    }
     return ImportResult(total: incoming.length, changed: changed);
   }
 
