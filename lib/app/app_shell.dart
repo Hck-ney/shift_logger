@@ -11,6 +11,7 @@ import '../features/overview/presentation/pages/overview_page.dart';
 
 class _Destination {
   const _Destination(this.label, this.icon);
+
   final String label;
   final IconData icon;
 }
@@ -56,6 +57,7 @@ class _AppShellState extends State<AppShell> {
 
 class _AppHeader extends StatefulWidget implements PreferredSizeWidget {
   const _AppHeader({required this.subtitle});
+
   final String subtitle;
 
   @override
@@ -207,6 +209,7 @@ class _AppHeaderState extends State<_AppHeader> with WidgetsBindingObserver {
 
 class _AppBottomNav extends StatelessWidget {
   const _AppBottomNav({required this.currentIndex, required this.onTap});
+
   final int currentIndex;
   final ValueChanged<int> onTap;
 
@@ -251,7 +254,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        selected ? AppColors.primaryContainer : AppColors.onSurfaceVariant;
+    selected ? AppColors.primaryContainer : AppColors.onSurfaceVariant;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -268,15 +271,5 @@ class _NavItem extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(child: Text(title, style: AppTextStyles.headlineSm));
   }
 }

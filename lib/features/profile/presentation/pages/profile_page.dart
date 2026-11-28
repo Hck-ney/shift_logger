@@ -13,6 +13,8 @@ import '../../../backup/data/backup_service.dart';
 import '../../../backup/presentation/widgets/backup_card.dart';
 import '../../../shift_entry/data/shift_record_store.dart';
 import '../../domain/user_profile.dart';
+import '../../../updates/presentation/widgets/update_card.dart';
+
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -168,6 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
             label: Text(_canSave || _saving ? 'Save profile' : 'Profile saved'),
           ),
         ),
+        const UpdateCard(),
         gap,
         const BackupCard(),
       ],
