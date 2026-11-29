@@ -11,6 +11,7 @@ import '../controllers/shift_entry_controller.dart';
 
 class RegisterFloatCard extends StatelessWidget {
   const RegisterFloatCard({super.key, required this.controller});
+
   final ShiftEntryController controller;
 
   @override
@@ -22,13 +23,8 @@ class RegisterFloatCard extends StatelessWidget {
           SectionHeader(
             icon: Icons.point_of_sale,
             iconSize: 22,
-            title: 'Register Float / Drawer',
+            title: 'Drawer',
             titleStyle: AppTextStyles.headlineSm,
-            trailing: const PillBadge(
-              label: 'Till #2',
-              foreground: AppColors.tertiaryContainer,
-              background: AppColors.surfaceContainerLow,
-            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -78,6 +74,7 @@ class RegisterFloatCard extends StatelessWidget {
 /// Stateful so a restored draft can fill the field after first build.
 class _MoneyField extends StatefulWidget {
   const _MoneyField({required this.value, required this.onChanged});
+
   final double value;
   final ValueChanged<String> onChanged;
 
@@ -113,7 +110,8 @@ class _MoneyFieldState extends State<_MoneyField> {
         color: AppColors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
         boxShadow: const [
-          BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
+          BoxShadow(
+              color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
       child: TextField(
@@ -127,17 +125,18 @@ class _MoneyFieldState extends State<_MoneyField> {
         decoration: InputDecoration(
           hintText: '0',
           hintStyle:
-              AppTextStyles.labelNumericMd.copyWith(color: AppColors.outline),
+          AppTextStyles.labelNumericMd.copyWith(color: AppColors.outline),
           prefixIcon: Padding(
             padding: const EdgeInsets.only(left: 12, right: 4),
             child: Text('₱',
                 style: AppTextStyles.labelNumericMd
                     .copyWith(color: AppColors.onSurfaceVariant)),
           ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+          prefixIconConstraints: const BoxConstraints(
+              minWidth: 0, minHeight: 0),
           border: InputBorder.none,
           contentPadding:
-              const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         ),
       ),
     );

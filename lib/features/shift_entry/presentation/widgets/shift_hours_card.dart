@@ -16,6 +16,7 @@ import '../../domain/overtime_calculator.dart';
 
 class ShiftHoursCard extends StatelessWidget {
   const ShiftHoursCard({super.key, required this.controller});
+
   final ShiftEntryController controller;
 
   @override
@@ -69,10 +70,11 @@ class ShiftHoursCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           LabeledField(
-            label: 'Break',
+            label: 'Lunch Break',
             helper: Text(
               'Overtime counts after '
-                  '${OvertimeCalculator.standardWorkHours.toStringAsFixed(0)} hours '
+                  '${OvertimeCalculator.standardWorkHours.toStringAsFixed(
+                  0)} hours '
                   'of work (break not included)',
               style: AppTextStyles.caption
                   .copyWith(color: AppColors.onSurfaceVariant),
