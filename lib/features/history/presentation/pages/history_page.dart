@@ -32,7 +32,6 @@ class _HistoryPageState extends State<HistoryPage> {
     _store.revision.addListener(
         _load); // refresh after any save / edit / restore
     _load();
-    _loadProfile();
   }
 
   @override
@@ -42,20 +41,25 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Future<void> _load() async {
-    final all = await _store.readAll();
-    all.sort((a, b) => b.date.compareTo(a.date));
-    if (!mounted) return;
-    setState(() => _records = all);
-  }
+    try {
+      final all = await _store.readAll();
+      all.sort((a, b) => b.date.compareTo(a.date));
 
-  Future<void> _loadProfile() async {
-    final profile = await _store.readProfile();
+      final profile = await _store.readProfile();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      _profileName = profile.name;
-    });
+      setState(() {
+        _records = all;
+        _profileName = profile.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to refresh: $e')),
+      );
+    }
   }
 
   void _toast(String message) {
@@ -128,33 +132,48 @@ class _HistoryPageState extends State<HistoryPage> {
             ),
           ),
         ),
+
         Expanded(
-          child: records.isEmpty
-              ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Text(
-                'No saved days yet.\nSubmit a shift on the Shift Entry '
-                    'tab, or log a previous day with the button above.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMd
-                    .copyWith(color: AppColors.onSurfaceVariant),
-              ),
-            ),
-          )
-              : ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.margin),
-            itemCount: records.length,
-            separatorBuilder: (context, index) =>
-            const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, i) =>
-                _RecordTile(
-                  record: records[i],
-                  onTap: () => _openRecord(records[i]),
-                  profileName: _profileName,
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: records.isEmpty
+                ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: 300,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Text(
+                        'No saved days yet.\nSubmit a shift on the Shift Entry '
+                            'tab, or log a previous day with the button above.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyMd.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
+              ],
+            )
+                : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpacing.margin),
+              itemCount: records.length,
+              separatorBuilder: (context, index) =>
+              const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, i) =>
+                  _RecordTile(
+                    record: records[i],
+                    onTap: () => _openRecord(records[i]),
+                    profileName: _profileName,
+                  ),
+            ),
           ),
         ),
+
       ],
     );
   }
