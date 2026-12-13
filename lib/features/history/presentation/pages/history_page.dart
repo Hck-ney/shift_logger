@@ -263,15 +263,11 @@ class _RecordTile extends StatelessWidget {
                     ClipboardData(
                       text: '$profileName\n'
                           '${historyDateLabel(record.date)}\n'
-                          '${formatClock(record.timeIn)} to ${formatClock(
+                          '${formatClock(record.timeIn)} - ${formatClock(
                           record.timeOut)}\n'
-                          'Total: ${ot.totalHours.toStringAsFixed(1)} hrs\n'
-                          '${approvers.isNotEmpty
-                          ? 'Approvers: $approvers\n'
-                          : ''}'
-                          'Status: ${record.isSubmitted
-                          ? 'Submitted'
-                          : 'Draft'}',
+                          '${ot.totalHours > 0
+                          ? 'OT: ${ot.totalHours} hrs'
+                          : ''}',
                     ),
                   );
 
