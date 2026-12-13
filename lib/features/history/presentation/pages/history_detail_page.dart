@@ -18,6 +18,7 @@ import '../date_label.dart';
 /// in the same form controls used on the Shift Entry screen.
 class HistoryDetailPage extends StatefulWidget {
   const HistoryDetailPage({super.key, required this.record});
+
   final ShiftRecord record;
 
   @override
@@ -83,20 +84,21 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
   Future<bool> _confirmDiscard() async {
     final discard = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('Your edits have not been saved.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep editing'),
+      builder: (context) =>
+          AlertDialog(
+            title: const Text('Discard changes?'),
+            content: const Text('Your edits have not been saved.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep editing'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Discard'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
     );
     return discard ?? false;
   }
@@ -124,10 +126,12 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
               Text(
                 _editing
                     ? 'Editing'
-                    : (_record.isSubmitted ? 'Submitted · view only' : 'Draft · view only'),
+                    : (_record.isSubmitted
+                    ? 'Submitted · view only'
+                    : 'Draft · view only'),
                 style: AppTextStyles.caption.copyWith(
                   color:
-                      _editing ? AppColors.primary : AppColors.onSurfaceVariant,
+                  _editing ? AppColors.primary : AppColors.onSurfaceVariant,
                 ),
               ),
             ],
@@ -144,38 +148,42 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
               ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(AppSpacing.margin),
-          children: [
-            _ModeBanner(editing: _editing),
-            const SizedBox(height: AppSpacing.md),
-            if (editor == null)
-              _ReadOnlyView(record: _record)
-            else
-              ListenableBuilder(
-                listenable: editor,
-                builder: (context, _) => Column(
-                  children: [
-                    ShiftHoursCard(controller: editor),
-                    const SizedBox(height: AppSpacing.md),
-                    OvertimeCard(controller: editor),
-                    const SizedBox(height: AppSpacing.md),
-                    RegisterFloatCard(controller: editor),
-                    const SizedBox(height: AppSpacing.md),
-                    NotesCard(controller: editor),
-                  ],
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.margin),
+            children: [
+              _ModeBanner(editing: _editing),
+              const SizedBox(height: AppSpacing.md),
+              if (editor == null)
+                _ReadOnlyView(record: _record)
+              else
+                ListenableBuilder(
+                  listenable: editor,
+                  builder: (context, _) =>
+                      Column(
+                        children: [
+                          ShiftHoursCard(controller: editor),
+                          const SizedBox(height: AppSpacing.md),
+                          OvertimeCard(controller: editor),
+                          const SizedBox(height: AppSpacing.md),
+                          RegisterFloatCard(controller: editor),
+                          const SizedBox(height: AppSpacing.md),
+                          NotesCard(controller: editor),
+                        ],
+                      ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
+
         bottomNavigationBar: editor == null
             ? null
             : _EditBar(
-                editor: editor,
-                saving: _saving,
-                onCancel: _closeEditor,
-                onSave: _save,
-              ),
+          editor: editor,
+          saving: _saving,
+          onCancel: _closeEditor,
+          onSave: _save,
+        ),
       ),
     );
   }
@@ -185,6 +193,7 @@ class _HistoryDetailPageState extends State<HistoryDetailPage> {
 
 class _ModeBanner extends StatelessWidget {
   const _ModeBanner({required this.editing});
+
   final bool editing;
 
   @override
@@ -251,32 +260,33 @@ class _EditBar extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: ListenableBuilder(
             listenable: editor,
-            builder: (context, _) => Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: saving ? null : onCancel,
-                    child: const Text('Cancel'),
-                  ),
+            builder: (context, _) =>
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: saving ? null : onCancel,
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: editor.canSave && !saving ? onSave : null,
+                        icon: saving
+                            ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                            : const Icon(Icons.save_outlined, size: 18),
+                        label: const Text('Save changes'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton.icon(
-                    onPressed: editor.canSave && !saving ? onSave : null,
-                    icon: saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.save_outlined, size: 18),
-                    label: const Text('Save changes'),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -288,6 +298,7 @@ class _EditBar extends StatelessWidget {
 
 class _ReadOnlyView extends StatelessWidget {
   const _ReadOnlyView({required this.record});
+
   final ShiftRecord record;
 
   String _money(double v) => '₱${v.toStringAsFixed(2)}';
@@ -305,9 +316,12 @@ class _ReadOnlyView extends StatelessWidget {
           rows: [
             _Row('Time In', formatClock(record.timeIn), mono: true),
             _Row('Time Out', formatClock(record.timeOut), mono: true),
-            _Row('Total', '${ot.totalHours.toStringAsFixed(1)} hrs', mono: true),
-            _Row('Break', '${ot.breakHours.toStringAsFixed(1)} hrs', mono: true),
-            _Row('Worked', '${ot.workedHours.toStringAsFixed(1)} hrs', mono: true),
+            _Row(
+                'Total', '${ot.totalHours.toStringAsFixed(1)} hrs', mono: true),
+            _Row(
+                'Break', '${ot.breakHours.toStringAsFixed(1)} hrs', mono: true),
+            _Row('Worked', '${ot.workedHours.toStringAsFixed(1)} hrs',
+                mono: true),
             _Row(
               'Overtime',
               ot.hasOvertime
@@ -340,9 +354,13 @@ class _ReadOnlyView extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                record.notes.trim().isEmpty ? 'No notes' : record.notes,
+                record.notes
+                    .trim()
+                    .isEmpty ? 'No notes' : record.notes,
                 style: AppTextStyles.bodyMd.copyWith(
-                  color: record.notes.trim().isEmpty
+                  color: record.notes
+                      .trim()
+                      .isEmpty
                       ? AppColors.outline
                       : AppColors.onSurface,
                 ),
@@ -353,9 +371,9 @@ class _ReadOnlyView extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         Text(
           'Last saved ${formatShiftDate(updated)} · '
-          '${formatClock(updated.hour + updated.minute / 60)}',
+              '${formatClock(updated.hour + updated.minute / 60)}',
           style:
-              AppTextStyles.caption.copyWith(color: AppColors.onSurfaceVariant),
+          AppTextStyles.caption.copyWith(color: AppColors.onSurfaceVariant),
         ),
       ],
     );
@@ -372,6 +390,7 @@ class _LockIcon extends StatelessWidget {
 
 class _Row {
   const _Row(this.label, this.value, {this.mono = false});
+
   final String label;
   final String value;
   final bool mono;
@@ -380,7 +399,9 @@ class _Row {
 /// A card of plain label/value rows. Deliberately no boxes or arrows, so it
 /// can't be mistaken for an input.
 class _LockedCard extends StatelessWidget {
-  const _LockedCard({required this.icon, required this.title, required this.rows});
+  const _LockedCard(
+      {required this.icon, required this.title, required this.rows});
+
   final IconData icon;
   final String title;
   final List<_Row> rows;
