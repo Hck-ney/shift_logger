@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../shift_entry/data/shift_record_store.dart';
 import '../../data/backup_service.dart';
+import 'restore_guide_sheet.dart';
 
 class BackupCard extends StatefulWidget {
   const BackupCard({super.key});
@@ -65,18 +66,26 @@ class _BackupCardState extends State<BackupCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
+          SectionHeader(
             icon: Icons.cloud_done_outlined,
             iconSize: 22,
             title: 'Backup & Restore',
+            trailing: IconButton(
+              onPressed: () => showRestoreGuide(context),
+              icon: const Icon(Icons.help_outline, size: 22),
+              color: AppColors.primary,
+              tooltip: 'How to restore your data',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             _service.canBackup
                 ? 'Each time you save, a copy of all your records is written '
-                    'to Documents/ShiftLog/${BackupService.backupFileName}. '
-                    'It stays on your phone if the app is uninstalled. After '
-                    'reinstalling, tap Restore and choose that file.'
+                'to Documents/ShiftLog/${BackupService.backupFileName}. '
+                'It stays on your phone if the app is uninstalled. After '
+                'reinstalling, tap Restore and choose that file.'
                 : 'Choose a ShiftLog backup file to restore your records.',
             style: AppTextStyles.bodySm
                 .copyWith(color: AppColors.onSurfaceVariant),
