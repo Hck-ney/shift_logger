@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -10,6 +10,7 @@ import '../../../shift_entry/domain/shift_record.dart';
 import '../date_label.dart';
 import 'history_detail_page.dart';
 import 'log_previous_day_page.dart';
+import 'package:flutter/services.dart';
 
 /// Every saved day, newest first. Tap a day to open it (read-only),
 /// or use the button on top to log a day that was missed.
@@ -23,12 +24,15 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   final _store = ShiftRecordStore();
   List<ShiftRecord>? _records;
+  String _profileName = '';
 
   @override
   void initState() {
     super.initState();
-    _store.revision.addListener(_load); // refresh after any save / edit / restore
+    _store.revision.addListener(
+        _load); // refresh after any save / edit / restore
     _load();
+    _loadProfile();
   }
 
   @override
@@ -42,6 +46,16 @@ class _HistoryPageState extends State<HistoryPage> {
     all.sort((a, b) => b.date.compareTo(a.date));
     if (!mounted) return;
     setState(() => _records = all);
+  }
+
+  Future<void> _loadProfile() async {
+    final profile = await _store.readProfile();
+
+    if (!mounted) return;
+
+    setState(() {
+      _profileName = profile.name;
+    });
   }
 
   void _toast(String message) {
@@ -79,7 +93,8 @@ class _HistoryPageState extends State<HistoryPage> {
     final existing = await _store.find(ShiftRecord.keyFor(picked));
     if (!mounted) return;
     if (existing != null) {
-      _toast('${historyDateLabel(picked)} already has a record. Opened it for you.');
+      _toast('${historyDateLabel(
+          picked)} already has a record. Opened it for you.');
       _openRecord(existing);
       return;
     }
@@ -116,27 +131,29 @@ class _HistoryPageState extends State<HistoryPage> {
         Expanded(
           child: records.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Text(
-                      'No saved days yet.\nSubmit a shift on the Shift Entry '
-                      'tab, or log a previous day with the button above.',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.bodyMd
-                          .copyWith(color: AppColors.onSurfaceVariant),
-                    ),
-                  ),
-                )
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'No saved days yet.\nSubmit a shift on the Shift Entry '
+                    'tab, or log a previous day with the button above.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyMd
+                    .copyWith(color: AppColors.onSurfaceVariant),
+              ),
+            ),
+          )
               : ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.margin),
-                  itemCount: records.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, i) => _RecordTile(
-                    record: records[i],
-                    onTap: () => _openRecord(records[i]),
-                  ),
+            padding: const EdgeInsets.all(AppSpacing.margin),
+            itemCount: records.length,
+            separatorBuilder: (context, index) =>
+            const SizedBox(height: AppSpacing.sm),
+            itemBuilder: (context, i) =>
+                _RecordTile(
+                  record: records[i],
+                  onTap: () => _openRecord(records[i]),
+                  profileName: _profileName,
                 ),
+          ),
         ),
       ],
     );
@@ -144,9 +161,12 @@ class _HistoryPageState extends State<HistoryPage> {
 }
 
 class _RecordTile extends StatelessWidget {
-  const _RecordTile({required this.record, required this.onTap});
+  const _RecordTile(
+      {required this.record, required this.onTap, required this.profileName});
+
   final ShiftRecord record;
   final VoidCallback onTap;
+  final String profileName;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +186,7 @@ class _RecordTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -176,15 +197,18 @@ class _RecordTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${formatClock(record.timeIn)} to '
-                      '${formatClock(record.timeOut)} '
-                      '(${ot.totalHours.toStringAsFixed(1)} hrs)',
-                      style: AppTextStyles.labelNumericMd.copyWith(fontSize: 12),
+                          '${formatClock(record.timeOut)} '
+                          '(${ot.totalHours.toStringAsFixed(1)} hrs)',
+                      style: AppTextStyles.labelNumericMd.copyWith(
+                          fontSize: 12),
                     ),
                     if (approvers.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(approvers,
-                          style: AppTextStyles.caption
-                              .copyWith(color: AppColors.onSurfaceVariant)),
+                      Text(
+                        approvers,
+                        style: AppTextStyles.caption
+                            .copyWith(color: AppColors.onSurfaceVariant),
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
@@ -203,7 +227,8 @@ class _RecordTile extends StatelessWidget {
                         ),
                         if (ot.hasOvertime)
                           PillBadge(
-                            label: 'OT +${ot.overtimeHours.toStringAsFixed(1)} hr',
+                            label: 'OT +${ot.overtimeHours.toStringAsFixed(
+                                1)} hr',
                             radius: 999,
                             background: AppColors.primary,
                             foreground: AppColors.onPrimary,
@@ -213,7 +238,32 @@ class _RecordTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.outline),
+              IconButton(
+                onPressed: () {
+                  Clipboard.setData(
+                    ClipboardData(
+                      text: '$profileName\n'
+                          '${historyDateLabel(record.date)}\n'
+                          '${formatClock(record.timeIn)} to ${formatClock(
+                          record.timeOut)}\n'
+                          'Total: ${ot.totalHours.toStringAsFixed(1)} hrs\n'
+                          '${approvers.isNotEmpty
+                          ? 'Approvers: $approvers\n'
+                          : ''}'
+                          'Status: ${record.isSubmitted
+                          ? 'Submitted'
+                          : 'Draft'}',
+                    ),
+                  );
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Shift details copied')),
+                  );
+                },
+                icon: const Icon(Icons.copy),
+                tooltip: 'Copy shift details',
+                visualDensity: VisualDensity.compact,
+              ),
             ],
           ),
         ),
