@@ -146,8 +146,9 @@ class _HistoryPageState extends State<HistoryPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Text(
-                        'No saved days yet.\nSubmit a shift on the Shift Entry '
-                            'tab, or log a previous day with the button above.',
+                        'No saved days yet.\n'
+                            'Submit a shift on the Shift Entry tab, or restore your '
+                            'previous records from Profile → Backup & Restore → Restore.',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMd.copyWith(
                           color: AppColors.onSurfaceVariant,
