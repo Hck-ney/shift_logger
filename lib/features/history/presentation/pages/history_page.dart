@@ -11,6 +11,7 @@ import '../date_label.dart';
 import 'history_detail_page.dart';
 import 'log_previous_day_page.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 /// Every saved day, newest first. Tap a day to open it (read-only),
 /// or use the button on top to log a day that was missed.
@@ -263,11 +264,13 @@ class _RecordTile extends StatelessWidget {
                   Clipboard.setData(
                     ClipboardData(
                       text: '$profileName\n'
-                          '${historyDateLabel(record.date)}\n'
-                          '${formatClock(record.timeIn)} - ${formatClock(
+                          '${DateFormat('MM/dd/yy').format(record.date)}\n'
+                          '${formatTime(record.timeIn)}-${formatTime(
                           record.timeOut)}\n'
-                          '${ot.totalHours > 0
-                          ? 'OT: ${ot.totalHours} hrs'
+                          '${ot.overtimeHours > 0
+                          ? (ot.overtimeHours > 1
+                          ? '${ot.overtimeHours} hrs ot'
+                          : '${ot.overtimeHours} hr ot')
                           : ''}',
                     ),
                   );

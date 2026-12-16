@@ -26,3 +26,14 @@ String formatShiftDate(DateTime date) {
   ];
   return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
 }
+
+// THIS IS FOR COPY-TO-CLIPBOARD FEAT
+
+String formatTime(double hours) {
+  final h24 = hours.floor();
+  final minutes = ((hours - h24) * 60).round();
+  var h12 = h24 % 12;
+  if (h12 == 0) h12 = 12;
+  return '$h12:${minutes.toString().padLeft(2, '0')}';
+}
+
