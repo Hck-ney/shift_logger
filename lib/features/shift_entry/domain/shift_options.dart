@@ -17,6 +17,7 @@ abstract final class ShiftOptions {
     12.5
   ];
   static const timeOutOptions = <double>[
+    16.0,
     16.5,
     17.0,
     17.5,
