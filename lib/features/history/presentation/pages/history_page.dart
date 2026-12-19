@@ -266,7 +266,7 @@ class _RecordTile extends StatelessWidget {
                       text: '$profileName\n'
                           '${DateFormat('MM/dd/yy').format(record.date)}\n'
                           '${formatTime(record.timeIn)}-${formatTime(
-                          record.timeOut)}\n'
+                          record.timeOut - ot.overtimeHours)}\n'
                           '${ot.overtimeHours > 0
                           ? (ot.overtimeHours > 1
                           ? '${ot.overtimeHours} hrs ot'
